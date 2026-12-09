@@ -117,28 +117,38 @@ resource "aws_instance" "backend" {
   vpc_security_group_ids      = [aws_security_group.backend_sg.id]
   associate_public_ip_address = true
 
-  user_data = <<-EOF
-    #!/bin/bash
-    set -e
 
-    dnf update -y
-    dnf install -y nodejs22 git
+user_data = <<-EOF
+  #!/bin/bash
+  set -e
 
-    npm install -g pm2
+  dnf update -y
+  dnf install -y nodejs22 git
 
-    mkdir -p /home/ec2-user/app
-    cd /home/ec2-user
+  npm install -g pm2
 
-    git clone https://github.com/pravinmule/TodoReactNodeExpress.git
+  cd /home/ec2-user
 
-    cd /home/ec2-user/TodoReactNodeExpress/backend
-    npm install
+  git clone https://github.com/pravinmule/TodoReactNodeExpress.git
 
-    chown -R ec2-user:ec2-user /home/ec2-user/TodoReactNodeExpress
+  cd /home/ec2-user/TodoReactNodeExpress/backend
 
-    runuser -l ec2-user -c \
-      'cd /home/ec2-user/TodoReactNodeExpress/backend && pm2 start server.js --name todo-backend'
-  EOF
+  npm install
+
+  chown -R ec2-user:ec2-user /home/ec2-user/TodoReactNodeExpress
+
+  # Start backend using PM2
+  runuser -l ec2-user -c \
+    'cd /home/ec2-user/TodoReactNodeExpress/backend && pm2 start server.js --name todo-backend'
+
+  # Configure PM2 to start automatically after reboot
+  env PATH=$PATH:/usr/bin pm2 startup systemd -u ec2-user --hp /home/ec2-user
+
+  # Save PM2 process list
+  runuser -l ec2-user -c 'pm2 save'
+
+EOF
+
 
   tags = {
     Name        = "${var.environment}-backend-instance"
