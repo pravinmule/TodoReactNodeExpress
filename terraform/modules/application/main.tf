@@ -158,7 +158,7 @@ resource "aws_instance" "frontend" {
   user_data = <<-EOF
     #!/bin/bash
     set -e
-
+  # Frontend deployment version: ${var.frontend_deployment_hash}
     dnf update -y
     dnf install -y nodejs22 git nginx
 
