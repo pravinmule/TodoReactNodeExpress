@@ -1,41 +1,115 @@
+
+# VPC
 resource "aws_vpc" "main" {
-  cidr_block = "10.0.0.0/16"
+  cidr_block = var.vpc_cidr
+
   tags = {
-    Name = "main-vpc"
-  }
-}
-resource "aws_subnet" "public" {
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.1.0/24"
-  map_public_ip_on_launch = true
-  availability_zone = "ap-south-1a"
-  tags = {
-    Name = "public-subnet"
+    Name        = "${var.environment}-vpc"
+    Environment = var.environment
   }
 }
 
-resource "aws_internet_gateway" "igw" {
-  vpc_id = aws_vpc.main.id
+# Public Subnet
+resource "aws_subnet" "public" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = var.subnet_cidr
+  map_public_ip_on_launch = true
+  availability_zone       = var.availability_zone
+
   tags = {
-    Name = "main-igw"
+    Name = "${var.environment}-public-subnet"
   }
 }
+
+# Internet Gateway
+resource "aws_internet_gateway" "igw" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name = "${var.environment}-igw"
+  }
+}
+
+# Route Table
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
+
   route {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.igw.id
-}
+  }
 
   tags = {
-    Name = "public-route-table"
+    Name = "${var.environment}-public-route-table"
   }
 }
 
+# Route Table Association
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
+
+# Frontend Security Group
+resource "aws_security_group" "frontend_sg" {
+  name   = "${var.environment}-frontend-sg"
+  vpc_id = aws_vpc.main.id
+
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.environment}-frontend-sg"
+  }
+}
+
+# Backend Security Group
+resource "aws_security_group" "backend_sg" {
+  name   = "${var.environment}-backend-sg"
+  vpc_id = aws_vpc.main.id
+
+  ingress {
+    from_port       = 5000
+    to_port         = 5000
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend_sg.id]
+  }
+ ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.environment}-backend-sg"
+  }
+}
+
+# Backend EC2
 resource "aws_instance" "backend" {
   ami                         = var.ami_id
   instance_type               = var.instance_type
@@ -48,7 +122,7 @@ resource "aws_instance" "backend" {
     set -e
 
     dnf update -y
-    dnf install -y nodejs git
+    dnf install -y nodejs22 git
 
     npm install -g pm2
 
@@ -60,19 +134,19 @@ resource "aws_instance" "backend" {
     cd /home/ec2-user/TodoReactNodeExpress/backend
     npm install
 
-    # MongoDB connection string must be configured here securely
     chown -R ec2-user:ec2-user /home/ec2-user/TodoReactNodeExpress
 
-    # Start the backend with PM2
     runuser -l ec2-user -c \
       'cd /home/ec2-user/TodoReactNodeExpress/backend && pm2 start server.js --name todo-backend'
   EOF
 
   tags = {
-    Name = "backend-instance"
+    Name        = "${var.environment}-backend-instance"
+    Environment = var.environment
   }
 }
 
+# Frontend EC2
 resource "aws_instance" "frontend" {
   ami                         = var.ami_id
   instance_type               = var.instance_type
@@ -85,7 +159,7 @@ resource "aws_instance" "frontend" {
     set -e
 
     dnf update -y
-    dnf install -y nodejs git nginx
+    dnf install -y nodejs22 git nginx
 
     cd /home/ec2-user
     git clone https://github.com/pravinmule/TodoReactNodeExpress.git
@@ -94,11 +168,9 @@ resource "aws_instance" "frontend" {
     npm install
     npm run build
 
-    # Copy React production files to Nginx directory
     rm -rf /usr/share/nginx/html/*
     cp -r build/* /usr/share/nginx/html/
 
-    # Configure Nginx
     cat > /etc/nginx/conf.d/todo.conf <<'NGINX'
     server {
         listen 80;
@@ -124,6 +196,7 @@ resource "aws_instance" "frontend" {
   EOF
 
   tags = {
-    Name = "frontend-instance"
+    Name        = "${var.environment}-frontend-instance"
+    Environment = var.environment
   }
 }
