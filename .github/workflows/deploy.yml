@@ -2,8 +2,19 @@
 name: Terraform CI/CD
 
 on:
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
     inputs:
+      environment:
+        description: "Which environment?"
+        required: true
+        type: choice
+        options:
+          - dev
+
       action:
         description: "Choose Terraform action"
         required: true
@@ -15,12 +26,12 @@ on:
 
 jobs:
   terraform:
-    name: Terraform ${{ inputs.action }}
+    name: Terraform ${{ github.event_name == 'push' && 'apply - dev' || format('{0} - {1}', inputs.action, inputs.environment) }}
     runs-on: ubuntu-latest
 
     defaults:
       run:
-        working-directory: terraform
+        working-directory: terraform/environments/${{ github.event_name == 'push' && 'dev' || inputs.environment }}
 
     steps:
       - name: Checkout Code
@@ -43,13 +54,13 @@ jobs:
         run: terraform validate
 
       - name: Terraform Plan
-        if: inputs.action == 'plan'
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'plan'
         run: terraform plan
 
       - name: Terraform Apply
-        if: inputs.action == 'apply'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'apply')
         run: terraform apply -auto-approve
 
       - name: Terraform Destroy
-        if: inputs.action == 'destroy'
+        if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
         run: terraform destroy -auto-approve
