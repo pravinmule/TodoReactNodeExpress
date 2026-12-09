@@ -22,3 +22,7 @@ variable "ami_id" {
 variable "instance_type" {
   type = string
 }
+
+variable "frontend_deployment_hash" {
+  type = string
+}
