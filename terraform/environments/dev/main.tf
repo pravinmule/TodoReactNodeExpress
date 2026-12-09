@@ -20,13 +20,6 @@ locals {
   ]))
 }
 
-locals {
-  frontend_hash = sha256(join("", [
-    for file in sort(fileset("${path.root}/../../../frontend", "**")) :
-    filesha256("${path.root}/../../../frontend/${file}")
-  ]))
-}
-
 module "application" {
   source = "../../modules/application"
 
