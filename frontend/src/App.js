@@ -135,7 +135,7 @@ function App() {
     <div className="app">
       <div className="container">
         <header>
-          <h1>My Todo App</h1>
+          <h1>My Todo App Pravin Mule</h1>
           <p>Manage your daily tasks easily</p>
         </header>
 
