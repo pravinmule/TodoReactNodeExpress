@@ -24,5 +24,6 @@ variable "instance_type" {
 }
 
 variable "frontend_deployment_hash" {
-  type = string
+  description = "Hash of frontend files to trigger deployment"
+  type        = string
 }
