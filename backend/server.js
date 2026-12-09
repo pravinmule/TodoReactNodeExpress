@@ -9,9 +9,9 @@ const app = express();
 // Middleware
 app.use(cors());
 app.use(express.json());
-
+const MONGO_URI="mongodb+srv://newuser:MjgM0VCDTJVTsp8W@todo.gyblx2f.mongodb.net/"
 // MongoDB Connection
-mongoose.connect(process.env.MONGO_URI)
+mongoose.connect(MONGO_URI)
     .then(() => console.log("MongoDB Connected Successfully"))
     .catch(err => console.log("MongoDB Error:", err));
 
